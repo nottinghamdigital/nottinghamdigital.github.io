@@ -58,9 +58,11 @@ fetchable from any origin:
 }
 ```
 
-`events` covers the next event of each group whose feed the build can read
-(meetup.com, Luma, Eventbrite), so it is partial by nature: use `groups` for
-the full directory.
+`events` lists the upcoming events the build could read from each group's
+feed (meetup.com, Luma, Eventbrite), so it is partial by nature: use `groups`
+for the full directory. A group can have more than one entry (an Eventbrite
+organiser running several series, say), so `group` is not a unique key: use
+`url` and `start` together to identify an event.
 
 ## Development
 
