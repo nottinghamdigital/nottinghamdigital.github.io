@@ -4,7 +4,9 @@
 // them (importing the fetcher itself would run it).
 //
 // Everything here is best-effort: a missing or odd field yields `undefined`,
-// never a throw, and src/lib/events.ts validates the result again at build.
+// never a throw. The output is still scraped data: render it as escaped text
+// only, and read it through the site's validating loader where one exists
+// (src/lib/events.ts, added alongside this change).
 
 /**
  * Finds the schema.org Event in a page's JSON-LD blocks. Handles a bare
@@ -105,9 +107,14 @@ export function parseIcsDate(value) {
  * (the event page, or a meeting URL) when it's hidden until you register or
  * the event is online. A link says nothing reliable about the venue, so
  * it's dropped rather than guessed at.
+ *
+ * A scheme is a word, a colon and no space, so "Antenna: 9a Beck St" is
+ * still kept as an address.
  */
 export function locationFromIcs(value) {
 	const address = text(value);
-	if (!address || /^https?:\/\//i.test(address)) return undefined;
+	// Any URI scheme, not just http(s), so a `javascript:` value can never be
+	// read as an address by something that later turns it into a link.
+	if (!address || /^[a-z][a-z0-9+.-]*:\S/i.test(address)) return undefined;
 	return { address };
 }

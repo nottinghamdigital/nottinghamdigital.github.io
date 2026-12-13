@@ -77,6 +77,9 @@ describe('locationFromIcs', () => {
 	it('keeps an address and drops a link', () => {
 		expect(locationFromIcs('Antenna, 9a Beck St, Nottingham')).toEqual({ address: 'Antenna, 9a Beck St, Nottingham' });
 		expect(locationFromIcs('https://luma.com/abc123')).toBeUndefined();
+		expect(locationFromIcs('javascript:alert(1)')).toBeUndefined();
+		expect(locationFromIcs('zoommtg://zoom.us/join?x=1')).toBeUndefined();
+		expect(locationFromIcs('Antenna: 9a Beck St')).toEqual({ address: 'Antenna: 9a Beck St' });
 		expect(locationFromIcs('  ')).toBeUndefined();
 	});
 });
