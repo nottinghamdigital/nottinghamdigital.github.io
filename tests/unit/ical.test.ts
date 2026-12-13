@@ -40,6 +40,8 @@ describe('buildCalendar', () => {
 		expect(lines[0]).toBe('BEGIN:VCALENDAR');
 		expect(lines).toContain('VERSION:2.0');
 		expect(lines).toContain('PRODID:-//Nottingham Digital//Events//EN');
+		// Not an iTIP message: METHOD:PUBLISH would demand an ORGANIZER per event.
+		expect(lines.some((l) => l.startsWith('METHOD'))).toBe(false);
 		expect(lines).toContain('X-WR-CALDESC:Meetups\\, in Nottingham.');
 		expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(1);
 	});

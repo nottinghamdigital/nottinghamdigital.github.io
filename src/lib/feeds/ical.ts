@@ -107,7 +107,9 @@ export function buildCalendar(options: {
 		'VERSION:2.0',
 		'PRODID:-//Nottingham Digital//Events//EN',
 		'CALSCALE:GREGORIAN',
-		'METHOD:PUBLISH',
+		// No METHOD: this is a plain subscription file, not an iTIP scheduling
+		// message. METHOD:PUBLISH would require an ORGANIZER on every VEVENT
+		// (RFC 5546 3.2.1), and the feed has no organiser address to give.
 		`X-WR-CALNAME:${escapeText(name)}`,
 		`X-WR-CALDESC:${escapeText(description)}`,
 		'X-WR-TIMEZONE:Europe/London',
