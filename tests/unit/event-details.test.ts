@@ -23,6 +23,13 @@ describe('findJsonLdEvent', () => {
 		expect(findJsonLdEvent(html)?.name).toBe('X');
 	});
 
+	it('accepts any end-tag form the HTML parser would', () => {
+		const event = JSON.stringify({ '@type': 'Event', name: 'X' });
+		for (const close of ['</script >', '</SCRIPT>', '</script\t\n bar>']) {
+			expect(findJsonLdEvent(`<script type="application/ld+json">${event}${close}`)?.name).toBe('X');
+		}
+	});
+
 	it('ignores scripts that are not JSON-LD', () => {
 		const event = JSON.stringify({ '@type': 'Event', name: 'X' });
 		for (const open of [

@@ -22,7 +22,7 @@ export function findJsonLdEvent(html, accept = () => true) {
 	// Any <script> whose type is JSON-LD, wherever the attribute sits and
 	// however it's quoted: `<script id="x" type='application/ld+json'>` counts.
 	for (const [, attrs, body] of html.matchAll(
-		/<script\b([^>]*)>(.*?)<\/script\s*>/gis,
+		/<script\b([^>]*)>(.*?)<\/script[^>]*>/gis,
 	)) {
 		if (!/(?:^|\s)type\s*=\s*(["']?)application\/ld\+json\1(?=\s|\/|$)/i.test(attrs)) {
 			continue;
