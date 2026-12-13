@@ -16,6 +16,9 @@
  *  - Enough groups still resolved a next event. scripts/fetch-next-events.mjs
  *    treats feed failures as non-fatal by design, so the feature can degrade to
  *    nothing while every deploy stays green. This is the check that notices.
+ *  - /events.json is published as JSON, parses, and lists as many groups as
+ *    the page shows. Nobody looks at it in a browser, so a broken feed would
+ *    otherwise go unnoticed by everyone except the sites that consume it.
  *
  * Usage: node scripts/check-live-site.mjs [url]
  *   SITE_URL              override the URL (default https://nottingham.digital)
@@ -42,11 +45,11 @@ const REQUEST_TIMEOUT_MS = 15_000;
  * to be broken — would otherwise hang the job until Actions kills it hours
  * later, reported as a cancelled run rather than a failed check.
  */
-async function fetchSite() {
+async function fetchSite(url = SITE_URL) {
 	let lastError;
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const res = await fetch(SITE_URL, {
+			const res = await fetch(url, {
 				headers: { 'User-Agent': USER_AGENT },
 				redirect: 'follow',
 				signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -151,7 +154,47 @@ async function main() {
 		);
 	}
 
+	await checkEventsJson(rendered, pass, fail);
+
 	return report(checks);
+}
+
+/**
+ * /events.json is a public contract (see src/lib/feeds/events-json.ts). GitHub
+ * Pages picks its Content-Type from the extension, which nothing in CI can
+ * check, so the published header is checked here.
+ */
+async function checkEventsJson(renderedCards, pass, fail) {
+	const url = new URL('/events.json', SITE_URL).href;
+	let res;
+	try {
+		res = await fetchSite(url);
+	} catch (err) {
+		fail('events.json', `${url} → ${err.message}`);
+		return;
+	}
+	const contentType = res.headers.get('content-type') ?? '';
+	if (!res.ok || !contentType.includes('application/json')) {
+		fail('events.json', `HTTP ${res.status}, content-type "${contentType}"`);
+		return;
+	}
+	let json;
+	try {
+		json = await res.json();
+	} catch (err) {
+		fail('events.json', `does not parse: ${err.message}`);
+		return;
+	}
+	const groups = Array.isArray(json?.groups) ? json.groups.length : -1;
+	const events = Array.isArray(json?.events) ? json.events.length : -1;
+	if (groups !== renderedCards || events < 0) {
+		fail(
+			'events.json',
+			`${groups} groups and ${events} events, but the page shows ${renderedCards} cards`,
+		);
+	} else {
+		pass('events.json', `${groups} groups, ${events} upcoming events`);
+	}
 }
 
 /**
