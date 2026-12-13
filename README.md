@@ -31,6 +31,37 @@ so a typo fails CI rather than reaching the live site.
 See the [contributing guide](contributor-guide.md) for the house rules on
 descriptions and titles.
 
+## Use the data
+
+The directory is published as JSON at
+[`/events.json`](https://nottingham.digital/events.json), rebuilt daily and
+fetchable from any origin:
+
+```jsonc
+{
+  "version": 1,                     // bumped only on a breaking change
+  "generated": "2026-12-13T06:00:00.000Z",
+  "home_page_url": "https://nottingham.digital/",
+  "groups": [                       // every meetup, alphabetical
+    { "id": "codebar", "name": "Codebar", "url": "https://codebar.io",
+      "events_url": "…",            // optional
+      "summary": "…", "notes": "…", // notes optional
+      "cadence": "2nd Tuesday of the month", "category": "tech",
+      "links": [{ "label": "Bluesky", "url": "…" }] }
+  ],
+  "events": [                       // known upcoming events, soonest first
+    { "title": "…", "url": "…", "start": "2027-01-12T18:30:00.000Z",
+      "end": "…",                   // optional, when the source publishes it
+      "location": { "name": "…", "address": "…", "online": true }, // optional
+      "group": "codebar" }          // the id of a group above
+  ]
+}
+```
+
+`events` covers the next event of each group whose feed the build can read
+(meetup.com, Luma, Eventbrite), so it is partial by nature: use `groups` for
+the full directory.
+
 ## Development
 
 Requires Node.js 20.3 or newer.
@@ -67,6 +98,8 @@ npm run render:og-image
 | `src/assets/social/og-image.html` | Source template for the 1200 × 630 Open Graph image |
 | `scripts/render-og-image.mjs` | Renders the Open Graph image template to `public/img/og-image.png` |
 | `src/data/analytics.ts` | The GoatCounter endpoint — the only analytics config |
+| `src/data/events.ts` | The one reader of meetups and generated event data, for every page and feed |
+| `src/lib/feeds/` | Builders for the published feeds (`/events.json` and others) |
 | `scripts/check-live-site.mjs` | Daily health check run against the published site |
 | `.github/workflows/deploy.yml` | Build and publish to GitHub Pages |
 | `.github/workflows/monitor.yml` | Daily check that the live site is up and fresh |
