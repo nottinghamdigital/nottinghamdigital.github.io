@@ -115,6 +115,14 @@ const description =
 			>
 		</p>
 		<p>
+			{/* webcal:// opens the subscribe dialog in Apple and Google
+			    Calendar; the plain https:// link is for apps that want the URL
+			    pasted in (e.g. Outlook on the web). */}
+			<a href="webcal://nottingham.digital/calendar.ics" data-calendar-subscribe
+				>Subscribe to the calendar</a
+			> of upcoming events (<a href="/calendar.ics">iCal file</a>)
+		</p>
+		<p>
 			Visitor stats are <a href={GOATCOUNTER_DASHBOARD}>public</a> — no cookies,
 			no personal data
 		</p>
