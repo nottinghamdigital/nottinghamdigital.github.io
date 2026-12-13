@@ -20,6 +20,13 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'yaml';
+import {
+	findJsonLdEvent,
+	locationFromIcs,
+	locationFromJsonLd,
+	parseIcsDate,
+	toIso,
+} from './lib/event-details.mjs';
 
 const MEETUPS_DIR = new URL('../src/content/meetups/', import.meta.url);
 const OUTPUT_FILE = new URL(
@@ -51,9 +58,10 @@ const USER_AGENT = 'nottingham.digital next-events fetcher';
  * ("Thursday, 15th September"). The event's own page carries a proper
  * schema.org Event <script type="application/ld+json"> block with a real
  * `startDate`, so each RSS item is followed up with one fetch of its event
- * page to get an accurate, sortable date.
+ * page to get an accurate, sortable date — and, from the same block, the end
+ * time and venue when the page publishes them.
  */
-async function fetchEventStartDate(eventUrl) {
+async function fetchEventPageDetails(eventUrl) {
 	let html;
 	try {
 		const res = await fetch(eventUrl, { headers: { 'User-Agent': USER_AGENT } });
@@ -67,21 +75,31 @@ async function fetchEventStartDate(eventUrl) {
 		return null;
 	}
 
-	for (const match of html.matchAll(
-		/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs,
-	)) {
-		try {
-			const data = JSON.parse(match[1]);
-			if (data['@type'] === 'Event' && data.startDate) {
-				const date = new Date(data.startDate);
-				if (!Number.isNaN(date.getTime())) return date;
-			}
-		} catch {
-			// not JSON, or not the block we want — try the next one
-		}
+	// Only an Event with a usable start counts: a page can carry a broken or
+	// unrelated Event block before the real one.
+	const event = findJsonLdEvent(html, (e) => toIso(e.startDate));
+	const start = toIso(event?.startDate);
+	if (!start) {
+		console.warn(`[next-events] no Event startDate found on ${eventUrl}`);
+		return null;
 	}
-	console.warn(`[next-events] no Event startDate found on ${eventUrl}`);
-	return null;
+	return {
+		date: new Date(start),
+		end: toIso(event.endDate),
+		location: locationFromJsonLd(event.location),
+	};
+}
+
+/**
+ * The generated file's event shape: `end` and `location` only when the
+ * source published them, so absent fields stay absent rather than null. An
+ * end at or before the start is dropped as bad data.
+ */
+function withDetails({ title, url, date, end, location }) {
+	const event = { title, url, date };
+	if (end && new Date(end) > new Date(date)) event.end = end;
+	if (location) event.location = location;
+	return event;
 }
 
 /**
@@ -125,8 +143,8 @@ async function fetchMeetupComNextEvent(groupSlug) {
 	const events = (
 		await Promise.all(
 			candidates.map(async (c) => {
-				const date = await fetchEventStartDate(c.link);
-				return date && { title: c.title, url: c.link, date };
+				const details = await fetchEventPageDetails(c.link);
+				return details && { title: c.title, url: c.link, ...details };
 			}),
 		)
 	)
@@ -136,7 +154,13 @@ async function fetchMeetupComNextEvent(groupSlug) {
 	if (events.length === 0) return null;
 
 	const next = events[0];
-	return { title: next.title, url: next.url, date: next.date.toISOString() };
+	return withDetails({
+		title: next.title,
+		url: next.url,
+		date: next.date.toISOString(),
+		end: next.end,
+		location: next.location,
+	});
 }
 
 /**
@@ -224,17 +248,9 @@ async function fetchLumaNextEvent(calendarSlug) {
 			const key = line.slice(0, colonIndex).split(';')[0];
 			const value = unescapeIcsValue(line.slice(colonIndex + 1));
 			if (key === 'SUMMARY') current.title = value;
-			if (key === 'DTSTART') {
-				// Bare (no VALUE=DATE param) DTSTART with a trailing Z is UTC, e.g. 20260908T180000Z.
-				const m = value.match(
-					/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/,
-				);
-				current.start = m
-					? new Date(
-							Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]),
-						)
-					: new Date(value);
-			}
+			if (key === 'DTSTART') current.start = parseIcsDate(value);
+			if (key === 'DTEND') current.end = parseIcsDate(value);
+			if (key === 'LOCATION') current.location = locationFromIcs(value);
 			if (key === 'DESCRIPTION') {
 				const urlMatch = value.match(/https:\/\/luma\.com\/\S+/);
 				if (urlMatch) current.url = urlMatch[0];
@@ -244,23 +260,30 @@ async function fetchLumaNextEvent(calendarSlug) {
 
 	const now = new Date();
 	const upcoming = events
-		.filter((e) => e.start instanceof Date && !Number.isNaN(e.start.getTime()))
+		.filter((e) => e.start instanceof Date)
 		.filter((e) => e.start.getTime() > now.getTime())
 		.sort((a, b) => a.start.getTime() - b.start.getTime());
 	if (upcoming.length === 0) return null;
 
 	const next = upcoming[0];
-	return {
+	return withDetails({
 		title: next.title,
 		url: next.url ?? calendarUrl,
 		date: next.start.toISOString(),
-	};
+		end: next.end?.toISOString(),
+		location: next.location,
+	});
 }
 
 /** Max sibling events (beyond the one the group's `events` field points at) pulled in per Eventbrite organizer. */
 const MAX_EVENTBRITE_SIBLINGS = 4;
 
-async function fetchJson(url) {
+/**
+ * Fetches a Next.js page and returns its `__NEXT_DATA__` JSON, plus the raw
+ * HTML for anything else on the page (e.g. its JSON-LD).
+ * @returns {Promise<{ data: any, html: string } | null>}
+ */
+async function fetchNextData(url) {
 	let html;
 	try {
 		const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
@@ -282,7 +305,7 @@ async function fetchJson(url) {
 		return null;
 	}
 	try {
-		return JSON.parse(match[1]);
+		return { data: JSON.parse(match[1]), html };
 	} catch (err) {
 		console.warn(`[next-events] failed to parse __NEXT_DATA__ on ${url}: ${err.message}`);
 		return null;
@@ -302,7 +325,8 @@ async function fetchJson(url) {
  * other events the same organizer runs.
  */
 async function fetchEventbriteEventDetails(eventUrl) {
-	const context = (await fetchJson(eventUrl))?.props?.pageProps?.context;
+	const page = await fetchNextData(eventUrl);
+	const context = page?.data?.props?.pageProps?.context;
 	if (!context) return null;
 
 	const basicInfo = context.basicInfo;
@@ -323,10 +347,20 @@ async function fetchEventbriteEventDetails(eventUrl) {
 	}
 	if (date.getTime() <= Date.now()) return null;
 
+	// For a series, basicInfo.endDate is when the whole series ends, not this
+	// session, so an end time is only taken from one-off events. The venue
+	// comes from the page's JSON-LD, which is the same for every session.
+	const end = basicInfo.isSeries ? undefined : toIso(basicInfo.endDate?.utc);
+	const location = locationFromJsonLd(findJsonLdEvent(page.html)?.location);
+
 	return {
-		title: basicInfo.name,
-		url: basicInfo.url ?? eventUrl,
-		date: date.toISOString(),
+		...withDetails({
+			title: basicInfo.name,
+			url: basicInfo.url ?? eventUrl,
+			date: date.toISOString(),
+			end,
+			location,
+		}),
 		organizerUrl: basicInfo.organizer?.url ?? null,
 	};
 }
@@ -340,7 +374,7 @@ async function fetchEventbriteEventDetails(eventUrl) {
  * sibling series to be listed by hand.
  */
 async function fetchEventbriteOrganizerEventUrls(organizerUrl) {
-	const events = (await fetchJson(organizerUrl))?.props?.pageProps
+	const events = (await fetchNextData(organizerUrl))?.data?.props?.pageProps
 		?.upcomingEvents;
 	if (!Array.isArray(events)) return [];
 	return events.map((e) => e.url).filter((url) => typeof url === 'string');
@@ -366,7 +400,7 @@ async function fetchEventbriteNextEvents(eventUrl) {
 
 	return [primary, ...siblings]
 		.sort((a, b) => new Date(a.date) - new Date(b.date))
-		.map(({ title, url, date }) => ({ title, url, date }));
+		.map(({ organizerUrl, ...event }) => event);
 }
 
 /**
