@@ -24,6 +24,11 @@ const TYPES = {
 	'.svg': 'image/svg+xml',
 	'.png': 'image/png',
 	'.webmanifest': 'application/manifest+json',
+	// The build-time feeds. GitHub Pages picks these from the extension too,
+	// so tests against this server see what visitors and calendar apps see.
+	'.json': 'application/json; charset=utf-8',
+	'.ics': 'text/calendar; charset=utf-8',
+	'.txt': 'text/plain; charset=utf-8',
 };
 
 async function resolve(pathname) {

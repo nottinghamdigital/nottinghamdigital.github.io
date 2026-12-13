@@ -63,9 +63,19 @@ component**. Preserve both properties when changing things.
 
 **Content pipeline.** `src/content/meetups/*.yml` (one file per group) → loaded by
 the `glob` loader in `src/content.config.ts` → validated against a Zod schema →
-`getCollection('meetups')` in `src/pages/index.astro`, sorted alphabetically by
-`name` with `en-GB` collation → one `MeetupCard` per entry. There is no CMS, no
-fetch, no runtime data source.
+`loadMeetups()` in `src/data/events.ts`, sorted alphabetically by `name` with
+`en-GB` collation → one `MeetupCard` per entry in `src/pages/index.astro`.
+There is no CMS, no fetch, no runtime data source.
+
+**Event data is untrusted and has one reader.** `scripts/fetch-next-events.mjs`
+(the `prebuild` step) scrapes third-party pages into the gitignored
+`src/data/next-events.generated.json`. Nothing reads that file directly:
+`src/data/events.ts` (`loadNextEvents`, `loadUpcomingEvents`) loads it through
+`src/lib/events.ts`, whose `sanitizeNextEvents` drops entries with non-http(s)
+URLs or unparseable dates, flattens control characters out of text, and
+`withoutPast` drops anything already started. Any new page or feed that needs
+events must go through `src/data/events.ts` too. `src/lib/` stays free of
+`astro:*` imports so vitest can test it without a build.
 
 **The "suggest an edit" pipeline is the second write path into that content,
 and it is a five-part contract.** A visitor toggles edit mode
@@ -226,11 +236,11 @@ accent colours change. Cards carry h-card microformat classes (`h-card`, `p-name
 - `playwright-report/` and `test-results/` are tracked in git rather than
   ignored, so a local test run leaves them dirty and can block `git stash pop`
   or a rebase. `npm run check` is deliberately not in CI: it currently reports
-  3 pre-existing errors — an implicit `any` on the `event` parameter in
-  `src/pages/index.astro`, and two implicit-`any` index expressions in
-  `tests/unit/apply-suggestion.test.ts` (`parseIssueBody` returns an untyped
-  map). The deprecated `z.string().url()` in the content schema is now a
-  warning rather than an error. Fixing those three is what would let `check`
+  4 pre-existing errors — two implicit-`any`s in the "carries every upcoming
+  event" test in `tests/homepage.spec.ts`, and two implicit-`any` index
+  expressions in `tests/unit/apply-suggestion.test.ts` (`parseIssueBody`
+  returns an untyped map). The deprecated `z.string().url()` in the content schema is now a
+  warning rather than an error. Fixing those four is what would let `check`
   become a CI gate.
 
 ## Contribution rules that affect edits
