@@ -11,6 +11,7 @@ import { CATEGORIES } from '../data/categories';
 import { GOATCOUNTER_DASHBOARD } from '../data/analytics';
 import { joinEvents } from '../lib/events';
 import { loadMeetups, loadNextEvents } from '../data/events';
+import { buildStructuredData, serializeJsonLd } from '../lib/structured-data';
 
 /**
  * Both read through src/data/events.ts, which validates the scraped event
@@ -53,9 +54,26 @@ const title =
 	'Nottingham Digital: Design and Development Events for the Tech Community';
 const description =
 	'A directory of meetups in Nottingham about design, development, technology, and related topics.';
+
+/**
+ * schema.org: the site, each group as an Organization, each known upcoming
+ * event as an Event — exactly the events the page shows (same loader, same
+ * filtering). Serialized with <, > and & escaped, since event titles are
+ * scraped from third-party pages.
+ */
+const jsonLd = serializeJsonLd(
+	buildStructuredData({
+		meetups,
+		upcoming: joinEvents(meetups, nextEvents),
+		site: Astro.site ?? new URL('https://nottingham.digital'),
+		siteName: 'Nottingham Digital',
+		description,
+	}),
+);
 ---
 
 <BaseLayout title={title} description={description}>
+	<script slot="head" type="application/ld+json" is:inline set:html={jsonLd} />
 	<header class="header">
 		<Logo as="h1" />
 		<p class="site-strap">Local events for the tech community.</p>
