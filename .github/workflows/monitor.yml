@@ -17,9 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-node also honours nightly/rc/canary/latest, ranges and JSON in
+      # this file: refuse anything but a bare even (LTS) major first.
+      - run: sh scripts/check-nvmrc.sh
+
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          check-latest: true
 
       # Fetches https://nottingham.digital and asserts it is served, recently
       # built, showing every meetup file, and still resolving next events.
