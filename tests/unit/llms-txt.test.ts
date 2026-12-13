@@ -65,6 +65,11 @@ describe('buildLlmsTxt', () => {
 		expect(txt).toContain('Note: Book ahead!');
 	});
 
+	it('encodes a backslash in a URL so it cannot escape the closing parenthesis', () => {
+		const txt = build({ meetups: [meetup('a', { url: String.raw`https://a.example/x\\` })] });
+		expect(txt).toContain('(https://a.example/x%5C%5C):');
+	});
+
 	it('says so when no events are known', () => {
 		expect(build()).toContain('- None known at build time.');
 	});

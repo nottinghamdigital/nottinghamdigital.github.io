@@ -40,9 +40,9 @@ function sentence(text: string): string {
 /** A URL safe to put inside `(...)` of a Markdown link. */
 function linkUrl(url: string): string {
 	// Explicit codes: encodeURIComponent leaves ( and ) alone, and a ) would
-	// close the link early.
+	// close the link early. A trailing \ would escape the closing ) instead.
 	return url.replace(
-		/[()\s<>]/g,
+		/[()\s<>\\]/g,
 		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
 	);
 }
