@@ -384,12 +384,16 @@ after step 1.
 
 ## Out of scope / follow-ups
 
-- **More than one upcoming event per group.** This is the biggest lever on how
-  useful the calendar and the JSON-LD are. All three fetchers already see the
-  full list and throw everything after the first away. Returning the next N
-  (for example, everything in the next 60 days) is a change to
-  `fetch-next-events.mjs` plus the card and hero templates, which should keep
-  showing only the first. It's worth its own plan.
+- **More occurrences per source.** This is the biggest lever on how useful the
+  calendar and the JSON-LD are. A group can already contribute several events
+  (an Eventbrite organiser's sibling series), but each source still yields only
+  its *next* occurrence: the meetup.com and Luma fetchers see the full list and
+  throw everything after the first away. Returning the next N (for example,
+  everything in the next 60 days) is mostly a change to
+  `fetch-next-events.mjs`. The hero must keep receiving the full list, since it
+  promotes the next event itself as each one passes (guarded by "carries every
+  upcoming event" in `tests/homepage.spec.ts`). Whether cards show every
+  occurrence or cap them per source is a design call. It's worth its own plan.
 - Per-category calendars (`/calendar/tech.ics`): trivial once the serializer
   exists, if anyone asks.
 - `sitemap.xml` / `robots.txt`: the site is a single page, so the gain is
