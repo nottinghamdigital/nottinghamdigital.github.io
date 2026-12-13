@@ -31,7 +31,11 @@ export function escapeText(value: string): string {
 		.replace(/\\/g, '\\\\')
 		.replace(/;/g, '\\;')
 		.replace(/,/g, '\\,')
-		.replace(/\r\n|\r|\n/g, '\\n');
+		.replace(/\r\n|\r|\n/g, '\\n')
+		// Not line breaks in RFC 5545, but a lenient parser might split on
+		// them; meetup text from YAML never passes through the loader's
+		// control-character cleanup.
+		.replace(/[\u0085\u2028\u2029]/g, ' ');
 }
 
 /**

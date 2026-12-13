@@ -104,6 +104,7 @@ describe('escapeText', () => {
 		// silently ('\;' in JS is just ';').
 		expect(escapeText('a\\b;c,d\ne\r\nf')).toBe(String.raw`a\\b\;c\,d\ne\nf`);
 		expect(escapeText(';')).toBe(String.raw`\;`);
+		expect(escapeText('a\u0085b\u2028c\u2029d')).toBe('a b c d');
 	});
 });
 
