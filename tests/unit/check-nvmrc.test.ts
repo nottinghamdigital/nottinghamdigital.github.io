@@ -60,6 +60,19 @@ describe('check-nvmrc.sh', () => {
 		expect(check('20').out).toContain('below the supported minimum');
 	});
 
+	it.each([
+		['a backslash escape', String.raw`x\n::add-mask::secret`],
+		['a raw newline', 'x\n::add-mask::secret'],
+		['a carriage return', 'x\r::add-mask::secret'],
+	])('cannot smuggle a workflow command through %s in rejected content', (_, v) => {
+		const { code, out } = check(v);
+		expect(code).toBe(1);
+		const lines = out.trimEnd().split('\n');
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toMatch(/^::error /);
+		expect(out).not.toContain('::add-mask::');
+	});
+
 	it('fails when the file is missing', () => {
 		const res = spawnSync('sh', [script, path.join(dir, 'nope')], { encoding: 'utf8' });
 		expect(res.status).toBe(1);

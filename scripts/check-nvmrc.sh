@@ -13,11 +13,16 @@
 # Usage: sh scripts/check-nvmrc.sh [path]   (default: .nvmrc)
 set -eu
 
+# Print verbatim. dash's echo expands backslash escapes, so `echo` on a
+# rejected file holding `\n::add-mask::...` would start a new line that the
+# runner reads as a workflow command.
+say() { printf '%s\n' "$1"; }
+
 file="${1:-.nvmrc}"
 min=22
 
 if [ ! -f "$file" ]; then
-	echo "::error file=$file::$file is missing"
+	say "::error file=$file::$file is missing"
 	exit 1
 fi
 
@@ -32,25 +37,25 @@ content=${content%'
 # ranges, spaces, extra lines or JSON.
 case "$content" in
 	'' | *[!0-9]* | 0*)
-		echo "::error file=$file::$file must contain only a Node major version, e.g. 26 (got: $(printf '%s' "$content" | head -c 40 | tr -c '[:print:]' '?'))"
+		say "::error file=$file::$file must contain only a Node major version, e.g. 26 (got: $(printf '%s' "$content" | head -c 40 | tr -c '[:alnum:] .,_+-' '?'))"
 		exit 1
 		;;
 esac
 if [ "${#content}" -gt 3 ]; then
-	echo "::error file=$file::$file holds an implausible Node major ($content)"
+	say "::error file=$file::$file holds an implausible Node major ($content)"
 	exit 1
 fi
 
 major=$content
 
 if [ "$major" -lt "$min" ]; then
-	echo "::error file=$file::Node $major is below the supported minimum ($min)"
+	say "::error file=$file::Node $major is below the supported minimum ($min)"
 	exit 1
 fi
 
 if [ $((major % 2)) -ne 0 ]; then
-	echo "::error file=$file::Node $major is a Current (odd) release line; use an even LTS major"
+	say "::error file=$file::Node $major is a Current (odd) release line; use an even LTS major"
 	exit 1
 fi
 
-echo "$file: Node $major (LTS line) ok"
+say "$file: Node $major (LTS line) ok"
