@@ -33,7 +33,8 @@ descriptions and titles.
 
 ## Development
 
-Requires Node.js 20.3 or newer.
+Requires Node.js 22.23.4 or newer (Astro's minimum). CI and the deploy run
+Node 26, the version in [`.nvmrc`](.nvmrc): `nvm use` picks it up.
 
 ```sh
 npm install

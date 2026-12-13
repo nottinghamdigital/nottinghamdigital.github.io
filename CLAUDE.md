@@ -14,7 +14,11 @@ class, stored theme) in `BaseLayout.astro`, and the edit-mode pair
 proposed change to a prefilled GitHub issue. All of it is progressive
 enhancement — nothing here fetches data or renders content.
 
-Requires Node.js >= 20.3 (CI runs 22).
+Requires Node.js >= 22.23.4 (Astro 7.5's floor, mirrored in `engines`). CI,
+the deploy and every other workflow run the version in `.nvmrc` (26) via
+`setup-node`'s `node-version-file`, so changing Node is a one-line edit there.
+TypeScript stays on 6: `astro check` refuses TypeScript 7.0, and its
+replacement (`@astrojs/ts-content-mapper`) needs TypeScript 7.1+.
 
 ## Commands
 
