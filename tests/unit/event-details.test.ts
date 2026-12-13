@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import {
+	findJsonLdEvent,
+	locationFromIcs,
+	locationFromJsonLd,
+	parseIcsDate,
+	toIso,
+} from '../../scripts/lib/event-details.mjs';
+
+const page = (...blocks: unknown[]) =>
+	blocks
+		.map((b) => `<script type="application/ld+json">${typeof b === 'string' ? b : JSON.stringify(b)}</script>`)
+		.join('\n');
+
+describe('findJsonLdEvent', () => {
+	it('finds a bare Event, skipping unparseable and non-Event blocks', () => {
+		const html = page('{not json', { '@type': 'Organization' }, { '@type': 'Event', name: 'Talk' });
+		expect(findJsonLdEvent(html)?.name).toBe('Talk');
+	});
+
+	it('finds an Event in an array or @graph, including subtypes', () => {
+		expect(findJsonLdEvent(page([{ '@type': 'WebPage' }, { '@type': 'Event', name: 'A' }]))?.name).toBe('A');
+		expect(findJsonLdEvent(page({ '@graph': [{ '@type': ['Thing', 'SocialEvent'], name: 'B' }] }))?.name).toBe('B');
+	});
+
+	it('returns null when there is no Event', () => {
+		expect(findJsonLdEvent('<html></html>')).toBeNull();
+		expect(findJsonLdEvent(page({ '@type': 'Organization' }))).toBeNull();
+	});
+});
+
+describe('locationFromJsonLd', () => {
+	it('reads a Place with a structured address (meetup.com style)', () => {
+		expect(
+			locationFromJsonLd({
+				'@type': 'Place',
+				name: 'Antenna',
+				address: {
+					'@type': 'PostalAddress',
+					streetAddress: '9a Beck Street',
+					addressLocality: 'Nottingham',
+					postalCode: 'NG1 1EQ',
+					addressCountry: 'GB',
+				},
+			}),
+		).toEqual({ name: 'Antenna', address: '9a Beck Street, Nottingham, NG1 1EQ' });
+	});
+
+	it('reads a VirtualLocation as online, and a hybrid array as both', () => {
+		expect(locationFromJsonLd({ '@type': 'VirtualLocation', url: 'https://x' })).toEqual({ online: true });
+		expect(
+			locationFromJsonLd([
+				{ '@type': 'Place', name: 'Antenna', address: 'Beck St' },
+				{ '@type': 'VirtualLocation' },
+			]),
+		).toEqual({ name: 'Antenna', address: 'Beck St', online: true });
+	});
+
+	it('returns undefined for missing or empty locations', () => {
+		expect(locationFromJsonLd(undefined)).toBeUndefined();
+		expect(locationFromJsonLd({ '@type': 'Place', name: '  ' })).toBeUndefined();
+		expect(locationFromJsonLd(42)).toBeUndefined();
+	});
+});
+
+describe('parseIcsDate', () => {
+	it('parses Luma UTC date-times', () => {
+		expect(parseIcsDate('20260908T180000Z')?.toISOString()).toBe('2026-09-08T18:00:00.000Z');
+	});
+
+	it('returns undefined for garbage', () => {
+		expect(parseIcsDate('soon')).toBeUndefined();
+	});
+});
+
+describe('locationFromIcs', () => {
+	it('keeps an address and drops a link', () => {
+		expect(locationFromIcs('Antenna, 9a Beck St, Nottingham')).toEqual({ address: 'Antenna, 9a Beck St, Nottingham' });
+		expect(locationFromIcs('https://luma.com/abc123')).toBeUndefined();
+		expect(locationFromIcs('  ')).toBeUndefined();
+	});
+});
+
+describe('toIso', () => {
+	it('normalises parseable dates and rejects the rest', () => {
+		expect(toIso('2027-01-08T08:00:00+00:00')).toBe('2027-01-08T08:00:00.000Z');
+		expect(toIso('nope')).toBeUndefined();
+		expect(toIso(undefined)).toBeUndefined();
+	});
+});
