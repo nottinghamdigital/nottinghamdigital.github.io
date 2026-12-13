@@ -13,6 +13,28 @@ const page = (...blocks: unknown[]) =>
 		.join('\n');
 
 describe('findJsonLdEvent', () => {
+	it.each([
+		['another attribute before type', `<script id="event-schema" type="application/ld+json">`],
+		['single quotes', `<script type='application/ld+json'>`],
+		['no quotes and upper case', `<SCRIPT TYPE=application/ld+json>`],
+		['spaces around =', `<script data-x="1" type = "application/ld+json" nonce="n">`],
+	])('finds a JSON-LD block with %s', (_, open) => {
+		const html = `${open}${JSON.stringify({ '@type': 'Event', name: 'X' })}</script>`;
+		expect(findJsonLdEvent(html)?.name).toBe('X');
+	});
+
+	it('ignores scripts that are not JSON-LD', () => {
+		const event = JSON.stringify({ '@type': 'Event', name: 'X' });
+		for (const open of [
+			'<script>',
+			'<script type="application/json">',
+			'<script type="application/ld+jsonx">',
+			'<script data-type="application/ld+json">',
+		]) {
+			expect(findJsonLdEvent(`${open}${event}</script>`)).toBeNull();
+		}
+	});
+
 	it('finds a bare Event, skipping unparseable and non-Event blocks', () => {
 		const html = page('{not json', { '@type': 'Organization' }, { '@type': 'Event', name: 'Talk' });
 		expect(findJsonLdEvent(html)?.name).toBe('Talk');

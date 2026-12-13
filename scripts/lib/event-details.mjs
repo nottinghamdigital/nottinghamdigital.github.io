@@ -19,12 +19,17 @@
  * @returns {Record<string, any> | null}
  */
 export function findJsonLdEvent(html, accept = () => true) {
-	for (const match of html.matchAll(
-		/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs,
+	// Any <script> whose type is JSON-LD, wherever the attribute sits and
+	// however it's quoted: `<script id="x" type='application/ld+json'>` counts.
+	for (const [, attrs, body] of html.matchAll(
+		/<script\b([^>]*)>(.*?)<\/script\s*>/gis,
 	)) {
+		if (!/(?:^|\s)type\s*=\s*(["']?)application\/ld\+json\1(?=\s|\/|$)/i.test(attrs)) {
+			continue;
+		}
 		let data;
 		try {
-			data = JSON.parse(match[1]);
+			data = JSON.parse(body);
 		} catch {
 			continue; // not JSON, or not the block we want — try the next one
 		}
