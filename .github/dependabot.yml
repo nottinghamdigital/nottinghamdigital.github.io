@@ -12,6 +12,12 @@ updates:
     directory: "/"
     patterns: ["*"]
     multi-ecosystem-group: "all-dependencies"
+    ignore:
+      # astro check refuses TypeScript 7.0, and one failing bump blocks the
+      # whole weekly group. 7.1 is where @astrojs/ts-content-mapper takes
+      # over, so 7.1+ still comes through. See CLAUDE.md.
+      - dependency-name: "typescript"
+        versions: ["7.0.x"]
   - package-ecosystem: "github-actions"
     directory: "/"
     patterns: ["*"]

@@ -16,9 +16,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      # setup-node also honours nightly/rc/canary/latest, ranges and JSON in
+      # this file: refuse anything but a bare even (LTS) major first.
+      - run: sh scripts/check-nvmrc.sh
+
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+          check-latest: true
           cache: npm
 
       - run: npm ci
@@ -59,9 +64,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-node also honours nightly/rc/canary/latest, ranges and JSON in
+      # this file: refuse anything but a bare even (LTS) major first.
+      - run: sh scripts/check-nvmrc.sh
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+          check-latest: true
           cache: npm
 
       - run: npm ci
@@ -74,9 +84,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-node also honours nightly/rc/canary/latest, ranges and JSON in
+      # this file: refuse anything but a bare even (LTS) major first.
+      - run: sh scripts/check-nvmrc.sh
+
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+          check-latest: true
           cache: npm
 
       - run: npm ci
@@ -110,9 +125,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-node also honours nightly/rc/canary/latest, ranges and JSON in
+      # this file: refuse anything but a bare even (LTS) major first.
+      - run: sh scripts/check-nvmrc.sh
+
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+          check-latest: true
           cache: npm
 
       - run: npm ci

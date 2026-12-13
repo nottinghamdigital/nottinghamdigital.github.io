@@ -33,14 +33,47 @@ descriptions and titles.
 
 ## Development
 
-Requires Node.js 20.3 or newer.
+Requires Node.js 22.23.4 or newer (Astro's minimum). CI and the deploy run
+the newest release of the major version in [`.nvmrc`](.nvmrc), currently 26,
+so use that locally to match them:
 
 ```sh
-npm install
+nvm install && nvm use   # or: fnm use --install-if-missing
+npm ci                   # install exactly what package-lock.json pins
+```
+
+`.nvmrc` must hold a bare, even (LTS) major such as `26`: every workflow runs
+`sh scripts/check-nvmrc.sh` first and fails on anything else.
+
+```sh
 npm run dev      # local dev server at http://localhost:4321
-npm run build    # static output into dist/
+npm run build    # fetch upcoming events, then build into dist/ (validates every meetup file)
 npm run preview  # serve the built site
 npm run check    # type-check components and content
+```
+
+The build also writes the machine-readable feeds, which you can open on the
+preview server: `/events.json`, `/calendar.ics` and `/llms.txt`. Upcoming
+events are fetched from each group's meetup.com, Luma or Eventbrite page at
+build time; a group whose feed can't be reached just shows no next event.
+
+### Tests
+
+```sh
+npx playwright install chromium   # first time only
+npm run test:unit   # vitest: fast, no browser and no build
+npm test            # Playwright against a fresh build of dist/
+npm run test:all    # both, as CI runs them
+```
+
+To check a pull request before merging it, check out its branch and run the
+same steps CI does:
+
+```sh
+git fetch origin pull/<number>/head:pr-<number> && git switch pr-<number>
+nvm use && npm ci
+sh scripts/check-nvmrc.sh && npm run build && npm run test:all
+node scripts/check-live-site.mjs http://localhost:4321   # with npm run preview running
 ```
 
 ### Open Graph image
