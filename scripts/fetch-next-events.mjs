@@ -75,7 +75,9 @@ async function fetchEventPageDetails(eventUrl) {
 		return null;
 	}
 
-	const event = findJsonLdEvent(html);
+	// Only an Event with a usable start counts: a page can carry a broken or
+	// unrelated Event block before the real one.
+	const event = findJsonLdEvent(html, (e) => toIso(e.startDate));
 	const start = toIso(event?.startDate);
 	if (!start) {
 		console.warn(`[next-events] no Event startDate found on ${eventUrl}`);

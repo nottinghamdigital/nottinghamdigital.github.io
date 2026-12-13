@@ -23,6 +23,27 @@ describe('findJsonLdEvent', () => {
 		expect(findJsonLdEvent(page({ '@graph': [{ '@type': ['Thing', 'SocialEvent'], name: 'B' }] }))?.name).toBe('B');
 	});
 
+	it('handles an @graph that is a single object, not an array', () => {
+		expect(findJsonLdEvent(page({ '@graph': { '@type': 'Event', name: 'Solo' } }))?.name).toBe('Solo');
+		expect(findJsonLdEvent(page({ '@graph': { '@type': 'WebPage' } }))).toBeNull();
+	});
+
+	it('does not throw on null, primitive or nested-array JSON-LD', () => {
+		expect(() => findJsonLdEvent(page('null', '42', '"x"', [[null]]))).not.toThrow();
+		expect(findJsonLdEvent(page([{ '@graph': [{ '@type': 'Event', name: 'Nested' }] }]))?.name).toBe('Nested');
+	});
+
+	it('skips Events the caller rejects, so a broken block cannot hide a good one', () => {
+		const html = page(
+			{ '@type': 'Event', name: 'No date' },
+			{ '@type': 'Event', name: 'Bad date', startDate: 'TBC' },
+			{ '@type': 'Event', name: 'Good', startDate: '2027-01-12T18:30:00Z' },
+		);
+		expect(findJsonLdEvent(html, (e) => toIso(e.startDate))?.name).toBe('Good');
+		// Without a predicate (Eventbrite's location lookup), the first Event wins.
+		expect(findJsonLdEvent(html)?.name).toBe('No date');
+	});
+
 	it('returns null when there is no Event', () => {
 		expect(findJsonLdEvent('<html></html>')).toBeNull();
 		expect(findJsonLdEvent(page({ '@type': 'Organization' }))).toBeNull();

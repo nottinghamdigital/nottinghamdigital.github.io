@@ -9,12 +9,16 @@
 // (src/lib/events.ts, added alongside this change).
 
 /**
- * Finds the schema.org Event in a page's JSON-LD blocks. Handles a bare
- * object, an array of nodes and an `@graph`, since sites vary.
+ * Finds the first schema.org Event in a page's JSON-LD blocks that `accept`
+ * returns true for. Handles a bare object, an array of nodes and an
+ * `@graph` (itself an array or a single object), since sites vary.
+ * Unparseable blocks and rejected Events are skipped, so one broken block
+ * can't hide a good one later on the page.
  * @param {string} html
+ * @param {(event: Record<string, any>) => unknown} [accept]
  * @returns {Record<string, any> | null}
  */
-export function findJsonLdEvent(html) {
+export function findJsonLdEvent(html, accept = () => true) {
 	for (const match of html.matchAll(
 		/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs,
 	)) {
@@ -24,8 +28,12 @@ export function findJsonLdEvent(html) {
 		} catch {
 			continue; // not JSON, or not the block we want — try the next one
 		}
-		const nodes = Array.isArray(data) ? data : data?.['@graph'] ?? [data];
-		const event = nodes.find((n) => isType(n, 'Event'));
+		const nodes = [data]
+			.flat()
+			.flatMap((node) => [node?.['@graph'] ?? node].flat());
+		const event = nodes.find(
+			(n) => n && typeof n === 'object' && isType(n, 'Event') && accept(n),
+		);
 		if (event) return event;
 	}
 	return null;
