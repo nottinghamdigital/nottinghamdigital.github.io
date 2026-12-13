@@ -66,6 +66,10 @@ the `glob` loader in `src/content.config.ts` → validated against a Zod schema 
 `loadMeetups()` in `src/data/events.ts`, sorted alphabetically by `name` with
 `en-GB` collation → one `MeetupCard` per entry in `src/pages/index.astro`.
 There is no CMS, no fetch, no runtime data source.
+Every URL field in the schema uses `webUrl()` (`src/lib/web-url.ts`), which
+accepts only http(s): each one is rendered as an `href`, so a `javascript:`
+URL must fail the build rather than reach the page. Use it for any new URL
+field instead of `z.url()` or `z.string().url()`.
 
 **Event data is untrusted and has one reader.** `scripts/fetch-next-events.mjs`
 (the `prebuild` step) scrapes third-party pages into the gitignored
@@ -239,8 +243,7 @@ accent colours change. Cards carry h-card microformat classes (`h-card`, `p-name
   4 pre-existing errors — two implicit-`any`s in the "carries every upcoming
   event" test in `tests/homepage.spec.ts`, and two implicit-`any` index
   expressions in `tests/unit/apply-suggestion.test.ts` (`parseIssueBody`
-  returns an untyped map). The deprecated `z.string().url()` in the content schema is now a
-  warning rather than an error. Fixing those four is what would let `check`
+  returns an untyped map). Fixing those four is what would let `check`
   become a CI gate.
 
 ## Contribution rules that affect edits

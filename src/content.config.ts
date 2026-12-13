@@ -2,6 +2,7 @@ import { defineCollection } from 'astro:content';
 import { z } from 'astro/zod';
 import { glob } from 'astro/loaders';
 import { CATEGORY_IDS } from './data/categories';
+import { webUrl } from './lib/web-url';
 
 /**
  * One YAML file per meetup, in `src/content/meetups/`.
@@ -15,14 +16,14 @@ const meetups = defineCollection({
 		/** Display name, also used for the alphabetical sort. */
 		name: z.string().min(1),
 		/** Where to find the group: Meetup, its own site, wherever it lives. */
-		url: z.string().url(),
+		url: webUrl(),
 		/**
 		 * Where the group's upcoming events actually live — read by
 		 * scripts/fetch-next-events.mjs. Often the same as `url`; only differs
 		 * when the group's site and its events feed are different pages (e.g.
 		 * a Luma calendar, a Meetup group, an `/events` subpage).
 		 */
-		events: z.string().url().optional(),
+		events: webUrl().optional(),
 		/** A sentence or two, written by the organisers. */
 		summary: z.string().min(1),
 		/** A short callout that needs to stand out from the summary, e.g. a venue change or booking requirement. */
@@ -39,7 +40,7 @@ const meetups = defineCollection({
 			.array(
 				z.object({
 					label: z.string().min(1),
-					url: z.string().url(),
+					url: webUrl(),
 				}),
 			)
 			.default([]),
