@@ -19,6 +19,8 @@ the deploy and every other workflow run the version in `.nvmrc` (26) via
 `setup-node`'s `node-version-file`, so changing Node is a one-line edit there.
 TypeScript stays on 6: `astro check` refuses TypeScript 7.0, and its
 replacement (`@astrojs/ts-content-mapper`) needs TypeScript 7.1+.
+`.github/dependabot.yml` ignores TypeScript 7.0.x for that reason; drop the
+rule when moving to 7.1.
 
 ## Commands
 
