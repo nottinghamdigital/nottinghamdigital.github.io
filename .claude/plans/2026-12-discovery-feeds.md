@@ -27,6 +27,70 @@ Constraints this plan keeps to:
 - **No new dependency.** The iCal serializer is roughly 60 lines and easier to
   test than to vet a library for.
 
+## GitHub Pages review
+
+The site is a static artifact published by `actions/deploy-pages`, so
+nothing here can set a header, run code at request time or redirect. That
+shapes each output:
+
+- **Content-Type comes from the file extension only.** Pages maps `.json` →
+  `application/json`, `.txt` → `text/plain` and `.ics` → `text/calendar` from
+  its MIME table. So every endpoint must be emitted *with* its extension
+  (`src/pages/events.json.ts` → `dist/events.json`), and the `Response` header
+  an Astro endpoint sets is ignored in production: it only matters under
+  `astro dev`. `scripts/serve-dist.mjs` is taught the same three types so the
+  Playwright suite sees what Pages serves. A Pages MIME change can't be
+  caught in CI, so the live monitor checks the published `Content-Type` of
+  `events.json` (the feed other code depends on). It's one check in one PR,
+  rather than one per feed, so the feature PRs don't all edit the same lines
+  of `check-live-site.mjs`.
+- **No Jekyll.** The artifact upload bypasses Jekyll, so `llms.txt` and any
+  dotfile- or underscore-prefixed path are published as-is.
+- **CORS is already open.** Pages sends `Access-Control-Allow-Origin: *`, so
+  `events.json` is fetchable from other sites' browsers with no work, and
+  there's nothing to lock down: it is public data.
+- **Caching is `max-age=600`**, which can't be changed. That's fine against a
+  daily rebuild. iCal clients set their own cadence, so the calendar asks for
+  12h (`REFRESH-INTERVAL`) and Google ignores that anyway (it polls roughly
+  every 12–24h).
+- **HTTPS is enforced at the apex**, so `webcal://` links cost a calendar app
+  one redirect (`http` → `https`). Apple and Google Calendar both follow it.
+  The footer therefore offers `webcal://` for one-click subscribe *and* a
+  plain `https://` link (for Outlook web and "copy the URL").
+- **Freshness is the daily build.** Every output is a snapshot at build time
+  (06:00 UTC cron), so between builds it can list an event that has already
+  started that day. The HTML page hides those client-side; the feeds can't.
+  That's acceptable for a calendar (the event is in the past in the user's
+  view anyway) and harmless in JSON, which carries `generated` so consumers
+  can filter.
+- **One page, one canonical URL.** The JSON-LD belongs on `/` only, and the
+  feeds advertise themselves with `<link rel="alternate">` in the head of `/`.
+
+## Decisions taken
+
+The three open decisions were resolved with the recommended options:
+locality fallback for location (`Nottingham, GB`), `PT2H` with a "not
+published" note when the end time is unknown, and a footer "Subscribe to the
+calendar" link.
+
+## Delivery: one PR per feature
+
+1. **Groundwork** (this branch): `src/lib/events.ts` (pure, unit-tested:
+   validates the scraped data, drops past events, joins to meetups),
+   `src/data/events.ts` (the Astro reader), `index.astro` switched to it,
+   `serve-dist.mjs` MIME types. It also hardens the existing cards: event URLs
+   from feeds are now restricted to http(s).
+2. `/events.json` (+ monitor check, README section)
+3. `/llms.txt`
+4. `/calendar.ics` (+ footer link)
+5. schema.org JSON-LD (+ `BaseLayout` head slot)
+6. Fetcher captures `end` / `location`. This is independent and based on
+   `main`.
+
+PRs 2–5 are based on the groundwork branch and retarget to `main` once it
+merges. None of them bumps `package.json`: bump once, in whichever lands last,
+to cut a single release.
+
 ## 0. Shared groundwork
 
 ### 0a. One loader for event data
